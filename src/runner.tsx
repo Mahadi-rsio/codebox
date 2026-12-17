@@ -1,0 +1,41 @@
+import React, { Component, type ErrorInfo, type ReactNode } from 'react'
+import { createRoot } from 'react-dom/client'
+
+const root = createRoot(document.getElementById('root')!)
+let currentCode: string | undefined
+let View: React.ComponentType<Record<string, unknown>>
+const send = (message: object) => parent.postMessage(message, '*')
+
+class Boundary extends Component<{ children: ReactNode }, { error: string }> {
+  state = { error: '' }
+  static getDerivedStateFromError(error: Error) { return { error: error.message } }
+  componentDidCatch(error: Error, _info: ErrorInfo) { send({ kind: 'error', message: error.message }) }
+  render() { return this.state.error ? <p className="runner-error">{this.state.error}</p> : this.props.children }
+}
+
+window.addEventListener('message', event => {
+  if (event.source !== parent || event.data?.kind !== 'render') return
+  const { code, props, outputs } = event.data
+  try {
+    if (currentCode !== code) {
+      const module = { exports: {} as { default?: typeof View } }
+      const load = new Function('require', 'module', 'exports', 'React', code)
+      load((name: string) => {
+        if (name === 'react') return React
+        throw new Error(`Unsupported import "${name}"`)
+      }, module, module.exports, React)
+      if (typeof module.exports.default !== 'function') throw new Error('A default function component is required.')
+      View = module.exports.default
+      currentCode = code
+    }
+    const wiredProps = { ...props }
+    for (const name of outputs) wiredProps[name] = (value: unknown) => send({ kind: 'output', name, value })
+    root.render(<Boundary key={code}><View {...wiredProps} /></Boundary>)
+  } catch (error) {
+    const message = error instanceof Error ? error.message : String(error)
+    send({ kind: 'error', message })
+    root.render(<p className="runner-error">{message}</p>)
+  }
+})
+window.addEventListener('error', event => send({ kind: 'error', message: event.message }))
+new ResizeObserver(() => send({ kind: 'height', height: document.body.offsetHeight })).observe(document.body)

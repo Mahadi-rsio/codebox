@@ -1,0 +1,85 @@
+import { useEffect, useRef, useState } from 'react'
+import { Puck, Render, type Config } from '@puckeditor/core'
+import { z } from 'zod'
+import runner from './runner.bundle.js?raw'
+import { type Block, type Value } from './compiler'
+import { portId, stateNode, useProject } from './store'
+
+const documentSource = `<!doctype html><html><head>
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' 'unsafe-eval'; style-src 'unsafe-inline'; img-src data:; base-uri 'none'; form-action 'none'">
+<style>
+*{box-sizing:border-box}body{margin:0;color:#eeedf6;font:14px system-ui,sans-serif;display:flow-root}
+.counter-card{background:#201e2b;border:1px solid #343045;padding:19px;border-radius:12px}
+.counter-icon{display:grid;place-items:center;width:36px;height:36px;border-radius:9px;background:#352a54;color:#cbb5ff;font-size:22px;position:relative}
+.counter-icon:before{content:"";width:10px;height:10px;border-top:2px solid;border-right:2px solid;transform:translate(2px,-2px)}.counter-icon:after{content:"";position:absolute;width:14px;height:2px;background:currentColor;transform:rotate(-45deg)}
+.counter-card p{color:#a5a1b5;margin:16px 0 4px;font-size:13px}
+.counter-card strong{display:block;font-size:40px;line-height:1.1;letter-spacing:-.06em;margin-bottom:17px}
+.counter-card button{border:1px solid #4e3d78;border-radius:7px;padding:8px 11px;background:#302749;color:#dfd0ff;font:600 12px system-ui;cursor:pointer}
+.counter-card button:hover{background:#49386b}.runner-error{color:#ff9b9b;overflow-wrap:anywhere}
+</style></head><body><div id="root"></div><script>${runner.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
+
+const messageSchema = z.discriminatedUnion('kind', [
+  z.object({ kind: z.literal('height'), height: z.number().min(0).max(50000) }),
+  z.object({ kind: z.literal('output'), name: z.string(), value: z.unknown() }),
+])
+
+function BlockFrame({ id, editing }: { id: string; editing: boolean }) {
+  const block = useProject(project => project.blocks.find(item => item.id === id))
+  const variables = useProject(project => project.variables)
+  const edges = useProject(project => project.edges)
+  const emit = useProject(project => project.emit)
+  const iframe = useRef<HTMLIFrameElement>(null)
+  const [loaded, setLoaded] = useState(false)
+  const [height, setHeight] = useState(240)
+
+  useEffect(() => {
+    function receive(event: MessageEvent) {
+      if (event.source !== iframe.current?.contentWindow) return
+      const result = messageSchema.safeParse(event.data)
+      if (!result.success) return
+      const message = result.data
+      if (message.kind === 'height' && message.height > 0) setHeight(Math.max(32, message.height))
+      if (message.kind === 'output' && !editing) emit(id, message.name, message.value)
+    }
+    window.addEventListener('message', receive)
+    return () => window.removeEventListener('message', receive)
+  }, [editing, emit, id])
+
+  useEffect(() => {
+    if (!loaded || !block) return
+    const props = Object.fromEntries(block.ports.filter(port => port.direction === 'in').map(port => {
+      const wire = edges.find(item => item.target === id && item.targetHandle === portId('in', port.name) && item.source === stateNode)
+      const variable = variables.find(item => portId('out', item.id) === wire?.sourceHandle)
+      return [port.name, variable?.value ?? port.fallback]
+    })) as Record<string, Value>
+    iframe.current?.contentWindow?.postMessage({
+      kind: 'render', code: block.code, props, outputs: block.ports.filter(port => port.direction === 'out').map(port => port.name),
+    }, '*')
+  }, [block, edges, id, loaded, variables])
+
+  if (!block) return null
+  return <iframe ref={iframe} title={block.name} sandbox="allow-scripts" srcDoc={documentSource} onLoad={() => setLoaded(true)}
+    style={{ height, pointerEvents: editing ? 'none' : undefined }} className="block-frame" />
+}
+
+function configFor(blocks: Block[], editing: boolean): Config {
+  return {
+    components: Object.fromEntries(blocks.map(block => [block.id, {
+      label: block.name,
+      render: () => <BlockFrame id={block.id} editing={editing} />,
+    }])),
+  }
+}
+
+export function LivePreview() {
+  const blocks = useProject(project => project.blocks)
+  const data = useProject(project => project.layout)
+  return data.content.length ? <Render config={configFor(blocks, false)} data={data} /> : <p className="empty">Build a block or add one in Layout.</p>
+}
+
+export function LayoutEditor({ close }: { close: () => void }) {
+  const blocks = useProject(project => project.blocks)
+  const data = useProject(project => project.layout)
+  return <Puck config={configFor(blocks, true)} data={data} iframe={{ enabled: false }}
+    onPublish={next => { useProject.getState().setLayout(next); close() }} />
+}
