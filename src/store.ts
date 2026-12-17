@@ -18,11 +18,13 @@ export const portId = (direction: 'in' | 'out', name: string) => `${direction}:$
 
 type Project = {
   draft: string
+  editingBlockId: string | null
   blocks: Block[]
   variables: Variable[]
   edges: Edge[]
   positions: Record<string, XYPosition>
   layout: Data
+  editBlock: (id: string) => void
   setDraft: (draft: string) => void
   setLayout: (layout: Data) => void
   build: () => Block
@@ -51,6 +53,7 @@ export function compatible(project: Pick<Project, 'variables' | 'blocks'>, wire:
 
 export const useProject = create<Project>()(persist((set, get) => ({
   draft: sample,
+  editingBlockId: null,
   blocks: [first],
   variables: initialState,
   edges: [
@@ -60,17 +63,28 @@ export const useProject = create<Project>()(persist((set, get) => ({
   ],
   positions: { state: { x: 10, y: 110 }, [first.id]: { x: 282, y: 150 } },
   layout: { root: {}, content: [{ type: first.id, props: { id: 'demo-instance' } }] },
+  editBlock: id => {
+    const block = get().blocks.find(item => item.id === id)
+    if (block) set({ draft: block.source, editingBlockId: id })
+  },
   setDraft: draft => set({ draft }),
   setLayout: layout => set({ layout }),
   build: () => {
     const candidate = compile(get().draft, `block-${crypto.randomUUID()}`)
-    const previous = get().blocks.find(block => block.name === candidate.name)
+    const { blocks, editingBlockId } = get()
+    const namedBlock = blocks.find(block => block.name === candidate.name)
+    const editingBlock = blocks.find(block => block.id === editingBlockId)
+    if (editingBlock && namedBlock && namedBlock.id !== editingBlock.id) {
+      throw new Error(`A block named "${candidate.name}" already exists. Choose a different name.`)
+    }
+    const previous = editingBlock ?? namedBlock
     const block = previous ? { ...candidate, id: previous.id } : candidate
     set(project => {
       const blocks = previous ? project.blocks.map(item => item.id === block.id ? block : item) : [...project.blocks, block]
       const props = { id: crypto.randomUUID() }
       return {
         blocks,
+        editingBlockId: null,
         edges: project.edges.filter(wire => compatible({ variables: project.variables, blocks }, wire)),
         positions: previous ? project.positions : { ...project.positions, [block.id]: { x: 282, y: 150 + 250 * project.blocks.length } },
         layout: previous ? project.layout : { ...project.layout, content: [...project.layout.content, { type: block.id, props }] },
@@ -95,6 +109,7 @@ export const useProject = create<Project>()(persist((set, get) => ({
     delete positions[id]
     return {
       positions,
+      editingBlockId: project.editingBlockId === id ? null : project.editingBlockId,
       blocks: project.blocks.filter(block => block.id !== id),
       edges: project.edges.filter(wire => wire.source !== id && wire.target !== id),
       layout: { ...project.layout, content: project.layout.content.filter(item => item.type !== id) },

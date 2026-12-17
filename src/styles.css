@@ -131,3 +131,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .node-actions { display: flex; margin-left: auto; gap: 3px; color: #b49ccd; }
 .node-actions button { padding: 3px; border-radius: 3px; }
 .node-actions button:hover { background: #453561; color: #eee4ff; }
+.build-error { flex: none; margin: 0; padding: 8px 12px; color: #ffa4a4; background: #2c1d27; font-size: 12px; white-space: pre-wrap; }

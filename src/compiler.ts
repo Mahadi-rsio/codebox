@@ -32,15 +32,8 @@ function literal(node?: ts.Expression): Value | undefined {
 export function compile(source: string, id: string): Block {
   if (!source.trim()) throw new Error('Enter a React component first.')
   const file = ts.createSourceFile('Component.tsx', source, ts.ScriptTarget.Latest, true, ts.ScriptKind.TSX)
-  const emitted = ts.transpileModule(source, {
-    fileName: file.fileName,
-    reportDiagnostics: true,
-    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
-  })
-  const error = emitted.diagnostics?.find(item => item.category === ts.DiagnosticCategory.Error)
-  if (error) throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'))
-
   const funcs = new Map<string, ts.FunctionDeclaration | ts.ArrowFunction | ts.FunctionExpression>()
+  const annotations = new Map<string, ts.TypeNode>()
   let exported: ts.Node | undefined
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly &&
@@ -52,19 +45,42 @@ export function compile(source: string, id: string): Block {
       if (statement.modifiers?.some(modifier => modifier.kind === ts.SyntaxKind.DefaultKeyword)) exported = statement
     }
     if (ts.isVariableStatement(statement)) {
-      for (const { name, initializer } of statement.declarationList.declarations) {
-        if (ts.isIdentifier(name) && initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))) funcs.set(name.text, initializer)
+      for (const { name, initializer, type } of statement.declarationList.declarations) {
+        if (ts.isIdentifier(name) && initializer && (ts.isArrowFunction(initializer) || ts.isFunctionExpression(initializer))) {
+          funcs.set(name.text, initializer)
+          if (type) annotations.set(name.text, type)
+        }
       }
     }
     if (ts.isExportAssignment(statement) && !statement.isExportEquals) exported = statement.expression
   }
+  let buildSource = source
+  if (!exported) {
+    const candidates = [...funcs.keys()].filter(name => /^[A-Z]/.test(name))
+    if (candidates.length === 1) {
+      exported = ts.factory.createIdentifier(candidates[0])
+      buildSource += `\nexport default ${candidates[0]};`
+    }
+  }
+  const emitted = ts.transpileModule(buildSource, {
+    fileName: file.fileName,
+    reportDiagnostics: true,
+    compilerOptions: { jsx: ts.JsxEmit.React, module: ts.ModuleKind.CommonJS, target: ts.ScriptTarget.ES2022, esModuleInterop: true },
+  })
+  const error = emitted.diagnostics?.find(item => item.category === ts.DiagnosticCategory.Error)
+  if (error) throw new Error(ts.flattenDiagnosticMessageText(error.messageText, '\n'))
+
   const component = exported && ts.isIdentifier(exported) ? funcs.get(exported.text) : exported
   if (!component || (!ts.isFunctionDeclaration(component) && !ts.isFunctionExpression(component) && !ts.isArrowFunction(component))) {
-    throw new Error('Default-export a function component to create a block.')
+    throw new Error('Provide one named React function component or explicitly default-export the component to build.')
   }
 
   const param = component.parameters[0]
-  const declared = param?.type
+  const annotation = exported && ts.isIdentifier(exported) ? annotations.get(exported.text) : undefined
+  const annotatedProps = annotation && ts.isTypeReferenceNode(annotation) &&
+    ['FC', 'React.FC', 'FunctionComponent', 'React.FunctionComponent'].includes(annotation.typeName.getText(file))
+    ? annotation.typeArguments?.[0] : undefined
+  const declared = param?.type ?? annotatedProps
   const typeName = declared && ts.isTypeReferenceNode(declared) ? declared.typeName.getText(file) : undefined
   const type = file.statements.find(node => (ts.isTypeAliasDeclaration(node) || ts.isInterfaceDeclaration(node)) && node.name.text === typeName)
   const shape = type && ts.isTypeAliasDeclaration(type) ? type.type : declared

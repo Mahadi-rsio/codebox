@@ -10,6 +10,7 @@ import { Button } from './components/ui/button'
 import { AddState, Blueprint } from './blueprint'
 import { LayoutEditor, LivePreview } from './preview'
 import { useProject } from './store'
+import type { Block } from './compiler'
 
 const SourceEditor = lazy(() => import('./editor').then(module => ({ default: module.SourceEditor })))
 
@@ -17,6 +18,7 @@ function App() {
   const blocks = useProject(project => project.blocks)
   const wireCount = useProject(project => project.edges.length)
   const variableCount = useProject(project => project.variables.length)
+  const [builtBlock, setBuiltBlock] = useState<Block | null>(null)
   const [layout, setLayout] = useState(false)
   const [help, setHelp] = useState(false)
   const [status, setStatus] = useState({ text: 'Starter project loaded', error: false })
@@ -24,6 +26,7 @@ function App() {
   function build() {
     try {
       const result = useProject.getState().build()
+      setBuiltBlock(result)
       setStatus({ text: `${result.name} built · ${result.ports.length} pins`, error: false })
     } catch (error) {
       setStatus({ text: (error as Error).message, error: true })
@@ -49,12 +52,13 @@ function App() {
         <section className="panel source-panel" aria-label="React source">
           <div className="panel-heading"><CodeXml size={17} /><h2>React source</h2></div>
           <div className="file-strip"><span className="file-tab"><span className="tsx-icon">TS</span> Component.tsx</span></div>
+          {status.error && <p className="build-error" role="alert">{status.text}</p>}
           <div className="source-editor"><Suspense fallback={<p className="empty">Loading editor…</p>}><SourceEditor /></Suspense></div>
           <div className="panel-footer"><span>TypeScript React</span><span>UTF-8</span></div>
         </section>
         <section className="panel graph-panel" aria-label="Blueprint">
           <div className="panel-heading"><GitBranch size={17} /><h2>Blueprint</h2><AddState /></div>
-          <div className="graph-area"><Blueprint /></div>
+          <div className="graph-area"><Blueprint builtBlock={builtBlock} /></div>
           <div className="panel-footer"><span>{blocks.length + 1} nodes <span className="middot">·</span> {wireCount} wires</span><span>Drag between pins</span></div>
         </section>
         <section className="panel preview-panel" aria-label="Live preview">
@@ -73,7 +77,7 @@ function App() {
     {help && <div className="modal-backdrop" onClick={() => setHelp(false)}>
       <section className="guide" role="dialog" aria-modal="true" aria-label="Quick guide" onClick={event => event.stopPropagation()} onKeyDown={event => { if (event.key === 'Escape') setHelp(false) }}>
         <header><h2>Quick guide</h2><Button autoFocus variant="ghost" size="icon" aria-label="Close guide" onClick={() => setHelp(false)}><X size={17} /></Button></header>
-        <ol><li>Default-export a React function component with typed props. Click <b>Build block</b>.</li>
+        <ol><li>Paste a named React function component with typed props. Click <b>Build block</b>.</li>
           <li>Add shared state and drag matching pins together. Typed callbacks can write to shared state.</li>
           <li>Use <b>Layout</b> to arrange blocks. Publish to update the live preview.</li></ol>
       </section>

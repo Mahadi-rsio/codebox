@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState, type FormEvent } from 'react'
 import {
-  Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, useUpdateNodeInternals,
+  Background, BackgroundVariant, Controls, Handle, Position, ReactFlow, useReactFlow, useStore, useUpdateNodeInternals,
   type Edge, type Node, type NodeProps,
 } from '@xyflow/react'
 import { Braces, Boxes, ChevronDown, CodeXml, Pencil, Plus, Trash2, X } from 'lucide-react'
 import { Button } from './components/ui/button'
-import { kinds, kindSchema, type Kind } from './compiler'
+import { kinds, kindSchema, type Block, type Kind } from './compiler'
 import { compatible, portId, stateNode, useProject, type Variable } from './store'
 
 function StateValue({ variable }: { variable: Variable }) {
@@ -51,7 +51,7 @@ function ComponentNode({ id }: NodeProps) {
     <header><span className="node-icon"><CodeXml size={15} /></span><span><b>{block.name}</b><small>REACT COMPONENT</small></span>
       <div className="node-actions">
         <button className="nodrag" title={`Edit ${block.name} source`} aria-label={`Edit ${block.name} source`}
-          onClick={() => useProject.getState().setDraft(block.source)}><Pencil size={11} /></button>
+          onClick={() => useProject.getState().editBlock(id)}><Pencil size={11} /></button>
         <button className="nodrag" title={`Remove ${block.name}`} aria-label={`Remove ${block.name}`}
           onClick={() => useProject.getState().removeBlock(id)}><X size={12} /></button>
       </div>
@@ -69,7 +69,17 @@ function ComponentNode({ id }: NodeProps) {
 const nodeTypes = { state: StateNode, component: ComponentNode }
 const colors: Record<Kind, string> = { string: '#ad8cff', number: '#61c9ad', boolean: '#efad75' }
 
-export function Blueprint() {
+function RevealBuild({ block }: { block: Block | null }) {
+  const measured = useStore(flow => Boolean(block && flow.nodeLookup.get(block.id)?.measured?.width))
+  const { fitBounds, getNodes, getNodesBounds, viewportInitialized } = useReactFlow()
+  useEffect(() => {
+    if (!block || !measured || !viewportInitialized) return
+    void fitBounds(getNodesBounds(getNodes()), { padding: 0.16 })
+  }, [block, measured, viewportInitialized, fitBounds, getNodesBounds, getNodes])
+  return null
+}
+
+export function Blueprint({ builtBlock }: { builtBlock: Block | null }) {
   const blocks = useProject(project => project.blocks)
   const positions = useProject(project => project.positions)
   const variables = useProject(project => project.variables)
@@ -100,6 +110,7 @@ export function Blueprint() {
     }}
     onConnect={useProject.getState().connect} isValidConnection={wire => compatible(useProject.getState(), wire)}
     >
+    <RevealBuild block={builtBlock} />
     <Background variant={BackgroundVariant.Dots} gap={19} size={1.1} color="#363240" />
     <Controls position="bottom-left" showInteractive={false} />
     {!!selected.length && <Button className="delete-wire" variant="outline" size="sm" onClick={() => { useProject.getState().deleteEdges(selected); setSelected([]) }}><Trash2 size={13} /> Remove wire</Button>}
