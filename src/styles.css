@@ -141,3 +141,4 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .library-option strong { font-size: 12px; color: #eee8f9; }
 .library-option small { font-size: 10px; margin-top: 2px; color: var(--muted); }
 .preview-content .block-frame-empty { margin-bottom: 0; }
+.library-popover { max-height: min(350px, 65dvh); overflow-y: auto; }

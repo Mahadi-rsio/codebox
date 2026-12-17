@@ -1,5 +1,22 @@
 import React, { Component, type ErrorInfo, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
+import * as button from './components/ui/button'
+import * as input from './components/ui/input'
+import * as dropdownMenu from './components/ui/dropdown-menu'
+import * as switchControl from './components/ui/switch'
+import * as checkbox from './components/ui/checkbox'
+import * as sonner from './components/ui/sonner'
+import { previewModules } from './preview-modules'
+
+const modules = new Map<string, object>([
+  ['react', React],
+  [previewModules.button, button],
+  [previewModules.input, input],
+  [previewModules.dropdownMenu, dropdownMenu],
+  [previewModules.switch, switchControl],
+  [previewModules.checkbox, checkbox],
+  [previewModules.sonner, sonner],
+])
 
 const root = createRoot(document.getElementById('root')!)
 let currentCode: string | undefined
@@ -24,7 +41,8 @@ window.addEventListener('message', event => {
       const module = { exports: {} as { default?: typeof View } }
       const load = new Function('require', 'module', 'exports', 'React', code)
       load((name: string) => {
-        if (name === 'react') return React
+        const dependency = modules.get(name)
+        if (dependency) return dependency
         throw new Error(`Unsupported import "${name}"`)
       }, module, module.exports, React)
       if (typeof module.exports.default !== 'function') throw new Error('A default function component is required.')

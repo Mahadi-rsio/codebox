@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Puck, Render, type Config } from '@puckeditor/core'
 import { z } from 'zod'
 import runner from './runner.bundle.js?raw'
+import shadcnStyles from './shadcn-preview.css?raw'
 import { validValue, type Block, type Value } from './compiler'
 import { portId, stateNode, useProject } from './store'
 
@@ -28,6 +29,7 @@ const documentSource = `<!doctype html><html><head>
 .library-toast button{border:0;border-radius:5px;padding:0 5px;background:none;color:#ddd1ee;font:20px system-ui;cursor:pointer}
 .library-toast button:hover{background:#4e3d67}
 .library-field input:focus-visible,.library-button:focus-visible,.library-toast button:focus-visible{outline:2px solid #c1aaff;outline-offset:-2px}
+${shadcnStyles}
 </style></head><body><div id="root"></div><script>${runner.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
 
 const messageSchema = z.discriminatedUnion('kind', [

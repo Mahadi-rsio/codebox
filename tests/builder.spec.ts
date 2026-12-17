@@ -136,3 +136,34 @@ test('connects a button directly to a toast and can reopen it after dismissal', 
   await button.click()
   await expect(toast.getByRole('status')).toBeVisible()
 })
+
+test('runs shadcn dropdown, Sonner, switch, and checkbox blocks', async ({ page }) => {
+  await page.goto('/')
+  const blueprint = page.getByRole('region', { name: 'Blueprint' })
+  for (const [label, component] of [
+    ['Dropdown menu', 'DropdownMenu'], ['Sonner', 'Sonner'], ['Switch', 'Switch'], ['Checkbox', 'Checkbox'],
+  ]) {
+    await blueprint.getByRole('button', { name: 'Component', exact: true }).click()
+    await blueprint.getByRole('group', { name: 'Component library' })
+      .getByRole('button', { name: new RegExp('^' + label) }).click()
+    await expect(blueprint.locator('.component-node').getByText(component, { exact: true })).toBeInViewport()
+  }
+  await connectPins(page, blueprint.locator('[data-handleid="out:onValueChange"]'), blueprint.locator('[data-handleid="in:message"]'))
+  const dropdown = page.frameLocator('iframe[title="DropdownMenu"]')
+  await dropdown.getByRole('button', { name: 'Choose an option' }).press('Enter')
+  await dropdown.getByRole('menuitemradio', { name: 'Option B' }).click()
+  await expect(dropdown.getByRole('button', { name: 'Option B' })).toBeVisible()
+
+  const sonner = page.frameLocator('iframe[title="Sonner"]')
+  await sonner.getByRole('button', { name: 'Show notification' }).click()
+  await expect(sonner.getByText('Option B', { exact: true })).toBeVisible()
+  await sonner.getByRole('button', { name: 'Close toast' }).click()
+  await expect(sonner.getByText('Option B', { exact: true })).toBeHidden()
+
+  const toggle = page.frameLocator('iframe[title="Switch"]').getByRole('switch', { name: 'Enable notifications' })
+  await toggle.click()
+  await expect(toggle).toBeChecked()
+  const checkbox = page.frameLocator('iframe[title="Checkbox"]').getByRole('checkbox', { name: 'Accept terms' })
+  await checkbox.click()
+  await expect(checkbox).toBeChecked()
+})

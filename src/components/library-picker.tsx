@@ -1,12 +1,16 @@
 import { useId, useRef, useState } from 'react'
-import { Bell, MousePointer2, Plus, TextCursorInput } from 'lucide-react'
+import { Bell, CheckSquare, List, MousePointer2, Plus, TextCursorInput, ToggleRight } from 'lucide-react'
 import { componentLibrary, type LibraryComponent } from '../component-library'
 import { Button } from './ui/button'
 
 const entries = [
-  { key: 'TextField', Icon: TextCursorInput },
-  { key: 'Toast', Icon: Bell },
   { key: 'Button', Icon: MousePointer2 },
+  { key: 'DropdownMenu', Icon: List },
+  { key: 'Sonner', Icon: Bell },
+  { key: 'TextField', Icon: TextCursorInput },
+  { key: 'Switch', Icon: ToggleRight },
+  { key: 'Checkbox', Icon: CheckSquare },
+  { key: 'Toast', Icon: Bell },
 ] as const
 
 export function LibraryPicker({ onAdd }: { onAdd: (component: LibraryComponent) => void }) {

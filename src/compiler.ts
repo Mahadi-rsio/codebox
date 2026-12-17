@@ -1,5 +1,6 @@
 import ts from 'typescript'
 import { z } from 'zod'
+import { allowedImports } from './preview-modules'
 
 export const kinds = ['string', 'number', 'boolean'] as const
 export const kindSchema = z.enum(kinds)
@@ -37,8 +38,8 @@ export function compile(source: string, id: string): Block {
   let exported: ts.Node | undefined
   for (const statement of file.statements) {
     if (ts.isImportDeclaration(statement) && !statement.importClause?.isTypeOnly &&
-      (!ts.isStringLiteral(statement.moduleSpecifier) || statement.moduleSpecifier.text !== 'react')) {
-      throw new Error('Components can import React and its hooks.')
+      (!ts.isStringLiteral(statement.moduleSpecifier) || !allowedImports.has(statement.moduleSpecifier.text))) {
+      throw new Error('Unsupported import. Use React or the shadcn modules available in the component picker.')
     }
     if (ts.isFunctionDeclaration(statement)) {
       if (statement.name) funcs.set(statement.name.text, statement)
