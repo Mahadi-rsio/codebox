@@ -67,7 +67,7 @@ function App() {
         <section className="panel graph-panel" aria-label="Blueprint">
           <div className="panel-heading"><GitBranch size={17} /><h2>Blueprint</h2><div className="blueprint-actions"><LibraryPicker onAdd={addComponent} /><AddState /></div></div>
           <div className="graph-area"><Blueprint builtBlock={builtBlock} /></div>
-          <div className="panel-footer"><span>{blocks.length + 1} nodes <span className="middot">·</span> {wireCount} wires</span><span>Drag between pins</span></div>
+          <div className="panel-footer"><span>{blocks.length + 1} nodes <span className="middot">·</span> {wireCount} wires</span><span>Match output → input</span></div>
         </section>
         <section className="panel preview-panel" aria-label="Live preview">
           <div className="panel-heading"><Monitor size={17} /><h2>Live preview</h2><span className="live-tag"><i /> Live</span></div>

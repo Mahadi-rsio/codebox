@@ -8,12 +8,13 @@ import { sample } from './sample'
 
 export type Variable = { id: string; name: string; kind: Kind; value: Value }
 export const stateNode = 'state'
+type Wire = Edge<{ value: Value }>
 const first = compile(sample, 'block-demo')
 const initialState: Variable[] = [
   { id: 'title', name: 'title', kind: 'string', value: 'Weekly activity' },
   { id: 'count', name: 'count', kind: 'number', value: 24 },
 ]
-const edge = (source: string, sourceHandle: string, target: string, targetHandle: string): Edge =>
+const edge = (source: string, sourceHandle: string, target: string, targetHandle: string): Wire =>
   ({ id: crypto.randomUUID(), source, sourceHandle, target, targetHandle, type: 'smoothstep' })
 export const portId = (direction: 'in' | 'out', name: string) => `${direction}:${name}`
 
@@ -22,7 +23,7 @@ type Project = {
   editingBlockId: string | null
   blocks: Block[]
   variables: Variable[]
-  edges: Edge[]
+  edges: Wire[]
   positions: Record<string, XYPosition>
   layout: Data
   editBlock: (id: string) => void
@@ -57,7 +58,7 @@ function endpoint(project: Pick<Project, 'variables' | 'blocks'>, node: string, 
 }
 
 export function compatible(project: Pick<Project, 'variables' | 'blocks'>, wire: Pick<Edge, 'source' | 'target' | 'sourceHandle' | 'targetHandle'>) {
-  if ((wire.source === stateNode) === (wire.target === stateNode)) return false
+  if (wire.source === wire.target) return false
   const kind = endpoint(project, wire.source, wire.sourceHandle, 'out')
   return Boolean(kind && kind === endpoint(project, wire.target, wire.targetHandle, 'in'))
 }
@@ -149,12 +150,34 @@ export const useProject = create<Project>()(persist((set, get) => ({
   move: (id, position) => set(project => ({ positions: { ...project.positions, [id]: position } })),
   emit: (id, name, value) => {
     const project = get()
-    const port = project.blocks.find(block => block.id === id)?.ports.find(item => item.direction === 'out' && item.name === name)
+    const block = project.blocks.find(item => item.id === id)
+    const port = block?.ports.find(item => item.direction === 'out' && item.name === name)
     if (!port || !validValue(port.kind, value)) return
-    for (const wire of project.edges) {
-      if (wire.source === id && wire.sourceHandle === portId('out', name) && wire.target === stateNode) {
-        project.updateVariable(wire.targetHandle!.slice(3), value)
+
+    const output = portId('out', name)
+    const input = block?.ports.find(item => item.direction === 'in' && item.kind === port.kind &&
+      name === `on${item.name[0]?.toUpperCase()}${item.name.slice(1)}Change`)
+    const stateIds = new Set<string>()
+    let changed = false
+    const edges = project.edges.map(wire => {
+      const emits = wire.source === id && wire.sourceHandle === output
+      if (emits && wire.target === stateNode) {
+        stateIds.add(wire.targetHandle!.slice(3))
+        return wire
       }
-    }
+      // A controlled input can acknowledge a direct value, such as dismissing a toast.
+      const acknowledges = input && wire.source !== stateNode && wire.target === id &&
+        wire.targetHandle === portId('in', input.name)
+      if ((!emits && !acknowledges) || Object.is(wire.data?.value, value)) return wire
+      changed = true
+      return { ...wire, data: { value } }
+    })
+    if (!changed && !stateIds.size) return
+    set({
+      edges: changed ? edges : project.edges,
+      variables: stateIds.size ? project.variables.map(variable => stateIds.has(variable.id) && validValue(variable.kind, value) &&
+        !Object.is(variable.value, value) ? { ...variable, value } : variable) : project.variables,
+    })
   },
+
 }), { name: 'code-builder-project-v1' }))

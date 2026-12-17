@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { Puck, Render, type Config } from '@puckeditor/core'
 import { z } from 'zod'
 import runner from './runner.bundle.js?raw'
-import { type Block, type Value } from './compiler'
+import { validValue, type Block, type Value } from './compiler'
 import { portId, stateNode, useProject } from './store'
 
 const documentSource = `<!doctype html><html><head>
@@ -60,9 +60,11 @@ function BlockFrame({ id, editing }: { id: string; editing: boolean }) {
   useEffect(() => {
     if (!loaded || !block) return
     const props = Object.fromEntries(block.ports.filter(port => port.direction === 'in').map(port => {
-      const wire = edges.find(item => item.target === id && item.targetHandle === portId('in', port.name) && item.source === stateNode)
-      const variable = variables.find(item => portId('out', item.id) === wire?.sourceHandle)
-      return [port.name, variable?.value ?? port.fallback]
+      const wire = edges.find(item => item.target === id && item.targetHandle === portId('in', port.name))
+      const value = wire?.source === stateNode
+        ? variables.find(item => portId('out', item.id) === wire.sourceHandle)?.value
+        : wire?.data?.value
+      return [port.name, validValue(port.kind, value) ? value : port.fallback]
     })) as Record<string, Value>
     iframe.current?.contentWindow?.postMessage({
       kind: 'render', code: block.code, props, outputs: block.ports.filter(port => port.direction === 'out').map(port => port.name),

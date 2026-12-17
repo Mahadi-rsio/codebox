@@ -29,12 +29,12 @@ function StateNode({ id }: NodeProps) {
     <header><span className="node-icon"><Braces size={15} /></span><span><b>Shared state</b><small>VARIABLES</small></span></header>
     <div className="node-body">
       {variables.map(variable => <div className="variable" key={variable.id}>
-        <Handle id={portId('in', variable.id)} type="target" position={Position.Left} className={variable.kind} />
+        <Handle id={portId('in', variable.id)} type="target" position={Position.Left} className={variable.kind} title={`${variable.name} · ${variable.kind} input`} />
         <div className="variable-label"><label>{variable.name}</label><span className={`type ${variable.kind}`}>{variable.kind}</span>
           <button className="nodrag remove-var" title={`Remove ${variable.name}`} aria-label={`Remove ${variable.name}`} onClick={() => remove(variable.id)}><X size={11} /></button>
         </div>
         <StateValue variable={variable} />
-        <Handle id={portId('out', variable.id)} type="source" position={Position.Right} className={variable.kind} />
+        <Handle id={portId('out', variable.id)} type="source" position={Position.Right} className={variable.kind} title={`${variable.name} · ${variable.kind} output`} />
       </div>)}
       {!variables.length && <p className="node-empty">Add a state variable.</p>}
     </div>
@@ -58,7 +58,7 @@ function ComponentNode({ id }: NodeProps) {
     </header>
     <div className="node-body">
       {block.ports.map(port => <div key={portId(port.direction, port.name)} className={`port port-${port.direction}`}>
-        <Handle id={portId(port.direction, port.name)} type={port.direction === 'in' ? 'target' : 'source'} position={port.direction === 'in' ? Position.Left : Position.Right} className={port.kind} />
+        <Handle id={portId(port.direction, port.name)} type={port.direction === 'in' ? 'target' : 'source'} position={port.direction === 'in' ? Position.Left : Position.Right} className={port.kind} title={`${port.name} · ${port.kind} ${port.direction === 'in' ? 'input' : 'output'}`} />
         <span>{port.name}</span><span className={`type ${port.kind}`}>{port.kind}</span>
       </div>)}
       {!block.ports.length && <p className="node-empty">No supported props</p>}
@@ -95,7 +95,7 @@ export function Blueprint({ builtBlock }: { builtBlock: Block | null }) {
       ? variables.find(variable => portId('out', variable.id) === wire.sourceHandle)?.kind
       : blocks.find(block => block.id === wire.source)?.ports.find(port => portId('out', port.name) === wire.sourceHandle)?.kind
     const color = colors[kind ?? 'string']
-    return { ...wire, selected: selected.includes(wire.id), style: { stroke: color, strokeWidth: selected.includes(wire.id) ? 3 : 1.8, opacity: wire.source === stateNode ? 0.92 : 0.58 } }
+    return { ...wire, selected: selected.includes(wire.id), style: { stroke: color, strokeWidth: selected.includes(wire.id) ? 3 : 1.8, opacity: wire.target === stateNode ? 0.58 : 0.92 } }
   }), [blocks, edges, selected, variables])
   return <ReactFlow nodes={nodes} edges={wires} nodeTypes={nodeTypes} fitView fitViewOptions={{ maxZoom: 1.12, padding: 0.16 }}
     minZoom={0.15} maxZoom={2} nodesFocusable={false} connectionRadius={22}

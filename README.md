@@ -29,13 +29,13 @@ export default function Toggle({ label = 'Notifications', enabled = false, onTog
 }
 ```
 
-To open a Toast from a Button, add a boolean state variable. Wire Button `onPress` into that variable and wire the variable into Toast `open`. Wire Toast `onOpenChange` back into the same variable so dismissing the toast resets it.
+You can connect matching component pins directly. For example, connect Button `onPress` to Toast `open`. To share the same toggle with other blocks, add a boolean state variable instead. Wire Button `onPress` into that variable and wire the variable into Toast `open`. Wire Toast `onOpenChange` back into the same variable so dismissing the toast resets it.
 
 ## Scope
 
 - Source supports one named React function component or an explicit default export, with React imports and helpers in the same file. Props can use an inline object type, a local interface, or a local object type alias on the first parameter or in a React.FC annotation.
 - Pins support strings, numbers, booleans, and callbacks whose first argument has one of those types. Unconnected inputs use a primitive destructuring default when available. Untyped destructured primitive defaults also create input pins.
-- Instances of a block share its wiring. Zustand persists source, blocks, variables, positions, connections, and layout in the current browser. Publishing a layout updates that browser's preview.
+- Instances of a block share its wiring. Zustand persists source, blocks, variables, positions, connections, direct wire values, and layout in the current browser. Publishing a layout updates that browser's preview.
 - Runtime React code executes in sandboxed iframes. The browser preview provides React and the starter styles. Inline styles work for custom components.
 - V1 has a single local project and no deployment/export flow.
 

@@ -111,3 +111,28 @@ test('adds library blocks and wires the text field and button to shared state', 
   await button.click()
   await expect(toast.getByRole('status')).toBeVisible()
 })
+
+test('connects a button directly to a toast and can reopen it after dismissal', async ({ page }) => {
+  await page.goto('/')
+  const blueprint = page.getByRole('region', { name: 'Blueprint' })
+  for (const label of ['Toast', 'Button']) {
+    await blueprint.getByRole('button', { name: 'Component', exact: true }).click()
+    await blueprint.getByRole('group', { name: 'Component library' })
+      .getByRole('button', { name: new RegExp('^' + label) }).click()
+    await expect(blueprint.locator('.component-node').getByText(label, { exact: true })).toBeInViewport()
+  }
+  await connectPins(page, blueprint.locator('[data-handleid="out:onPress"]'), blueprint.locator('[data-handleid="in:open"]'))
+  await expect(blueprint.locator('.react-flow__edge')).toHaveCount(4)
+
+  const toast = page.frameLocator('iframe[title="Toast"]')
+  const dismiss = toast.getByRole('button', { name: 'Dismiss toast' })
+  const button = page.frameLocator('iframe[title="Button"]').getByRole('button', { name: 'Continue' })
+  await dismiss.click()
+  await expect(toast.getByRole('status')).toBeHidden()
+  await button.click()
+  await expect(toast.getByRole('status')).toBeVisible()
+  await dismiss.click()
+  await expect(toast.getByRole('status')).toBeHidden()
+  await button.click()
+  await expect(toast.getByRole('status')).toBeVisible()
+})
