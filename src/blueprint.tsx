@@ -136,7 +136,7 @@ export function AddState() {
     {open && <form className="state-form" onSubmit={submit}>
       <header><Boxes size={15} /> New state variable</header>
       <label>Name<input value={name} onChange={event => setName(event.target.value)} autoFocus required /></label>
-      <label>Type<select value={kind} onChange={event => setKind(kindSchema.parse(event.target.value))}>{kinds.map(value => <option key={value}>{value}</option>)}</select></label>
+      <label>Type<select aria-label="Type" value={kind} onChange={event => setKind(kindSchema.parse(event.target.value))}>{kinds.map(value => <option key={value}>{value}</option>)}</select></label>
       {error && <p role="alert">{error}</p>}
       <Button size="sm" type="submit">Add variable</Button>
     </form>}

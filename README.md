@@ -13,8 +13,9 @@ npm run dev
 
 1. Open the Vite URL. The starter counter has its title and count wired to shared state. Click **Add activity** in the live preview to see the callback update the count.
 2. Paste a React function component and click **Build block**. The blueprint zooms to show the result. Building a new component name adds a block and a preview instance. Building an existing name updates that block. Use the pencil on a node to edit it in place, including renaming it. Compatible wires stay connected.
-3. Use **State** to add a variable. Drag a variable's right pin to a matching prop input. Drag a callback output to the variable's left pin to update that variable. Select an edge to remove it.
-4. Open **Layout** to arrange or duplicate block instances. Use **Publish** to save the arrangement to the local preview.
+3. Use **Component** in the blueprint to add a Text field, Toast, or Button with editable source and typed pins. Each addition creates a new node and adds it to the preview.
+4. Use **State** to add a variable. Drag a variable's right pin to a matching prop input. Drag a callback output to the variable's left pin to update that variable. Select an edge to remove it.
+5. Open **Layout** to arrange or duplicate block instances. Use **Publish** to save the arrangement to the local preview.
 
 ```tsx
 type Props = {
@@ -27,6 +28,8 @@ export default function Toggle({ label = 'Notifications', enabled = false, onTog
   return <button onClick={() => onToggle?.(!enabled)}>{label}: {enabled ? 'On' : 'Off'}</button>
 }
 ```
+
+To open a Toast from a Button, add a boolean state variable. Wire Button `onPress` into that variable and wire the variable into Toast `open`. Wire Toast `onOpenChange` back into the same variable so dismissing the toast resets it.
 
 ## Scope
 

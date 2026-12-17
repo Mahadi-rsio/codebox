@@ -16,6 +16,18 @@ const documentSource = `<!doctype html><html><head>
 .counter-card strong{display:block;font-size:40px;line-height:1.1;letter-spacing:-.06em;margin-bottom:17px}
 .counter-card button{border:1px solid #4e3d78;border-radius:7px;padding:8px 11px;background:#302749;color:#dfd0ff;font:600 12px system-ui;cursor:pointer}
 .counter-card button:hover{background:#49386b}.runner-error{color:#ff9b9b;overflow-wrap:anywhere}
+.library-field{display:grid;gap:7px;padding:2px;font-weight:600}
+.library-field input{width:100%;border:1px solid #4e4267;border-radius:7px;padding:9px 11px;background:#201e2b;color:#f2ecff;font:inherit;font-weight:400}
+.library-field input::placeholder{color:#b1a8c3}
+.library-button{border:1px solid #bca6fe;border-radius:7px;background:#a68afa;color:#171027;padding:9px 14px;font:650 13px system-ui;cursor:pointer}
+.library-button:hover:not(:disabled){background:#c1aaff}
+.library-button:disabled{opacity:.55;cursor:default}
+.library-toast{display:flex;align-items:flex-start;justify-content:space-between;gap:9px;border:1px solid #4e4267;border-radius:9px;padding:12px;background:#282137;overflow-wrap:anywhere}
+.library-toast strong{display:block;margin-bottom:3px}
+.library-toast [role=status] div{color:#c4b9d6;font-size:12px}
+.library-toast button{border:0;border-radius:5px;padding:0 5px;background:none;color:#ddd1ee;font:20px system-ui;cursor:pointer}
+.library-toast button:hover{background:#4e3d67}
+.library-field input:focus-visible,.library-button:focus-visible,.library-toast button:focus-visible{outline:2px solid #c1aaff;outline-offset:-2px}
 </style></head><body><div id="root"></div><script>${runner.replace(/<\/script/gi, '<\\/script')}</script></body></html>`
 
 const messageSchema = z.discriminatedUnion('kind', [
@@ -38,7 +50,7 @@ function BlockFrame({ id, editing }: { id: string; editing: boolean }) {
       const result = messageSchema.safeParse(event.data)
       if (!result.success) return
       const message = result.data
-      if (message.kind === 'height' && message.height > 0) setHeight(Math.max(32, message.height))
+      if (message.kind === 'height') setHeight(message.height)
       if (message.kind === 'output' && !editing) emit(id, message.name, message.value)
     }
     window.addEventListener('message', receive)
@@ -59,7 +71,8 @@ function BlockFrame({ id, editing }: { id: string; editing: boolean }) {
 
   if (!block) return null
   return <iframe ref={iframe} title={block.name} sandbox="allow-scripts" srcDoc={documentSource} onLoad={() => setLoaded(true)}
-    style={{ height, pointerEvents: editing ? 'none' : undefined }} className="block-frame" />
+    style={{ height: editing ? Math.max(32, height) : height, pointerEvents: editing ? 'none' : undefined }}
+    className={height === 0 && !editing ? 'block-frame block-frame-empty' : 'block-frame'} />
 }
 
 function configFor(blocks: Block[], editing: boolean): Config {

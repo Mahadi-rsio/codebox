@@ -3,6 +3,7 @@ import { persist } from 'zustand/middleware'
 import { type Connection, type Edge, type XYPosition } from '@xyflow/react'
 import type { Data } from '@puckeditor/core'
 import { compile, defaults, validValue, type Block, type Kind, type Value } from './compiler'
+import { componentLibrary, type LibraryComponent } from './component-library'
 import { sample } from './sample'
 
 export type Variable = { id: string; name: string; kind: Kind; value: Value }
@@ -28,6 +29,7 @@ type Project = {
   setDraft: (draft: string) => void
   setLayout: (layout: Data) => void
   build: () => Block
+  addLibraryBlock: (component: LibraryComponent) => Block
   addVariable: (name: string, kind: Kind) => void
   updateVariable: (id: string, value: unknown) => void
   removeVariable: (id: string) => void
@@ -36,6 +38,15 @@ type Project = {
   deleteEdges: (ids: string[]) => void
   move: (id: string, position: XYPosition) => void
   emit: (id: string, name: string, value: unknown) => void
+}
+
+function appendBlock(project: Project, block: Block) {
+  const bottom = Math.max(-100, ...project.blocks.map(item => (project.positions[item.id]?.y ?? 150) + Math.max(0, item.ports.length - 5) * 32))
+  return {
+    blocks: [...project.blocks, block],
+    positions: { ...project.positions, [block.id]: { x: 282, y: bottom + 250 } },
+    layout: { ...project.layout, content: [...project.layout.content, { type: block.id, props: { id: crypto.randomUUID() } }] },
+  }
 }
 
 function endpoint(project: Pick<Project, 'variables' | 'blocks'>, node: string, handle: string | null | undefined, direction: 'in' | 'out') {
@@ -80,16 +91,23 @@ export const useProject = create<Project>()(persist((set, get) => ({
     const previous = editingBlock ?? namedBlock
     const block = previous ? { ...candidate, id: previous.id } : candidate
     set(project => {
-      const blocks = previous ? project.blocks.map(item => item.id === block.id ? block : item) : [...project.blocks, block]
-      const props = { id: crypto.randomUUID() }
+      if (!previous) return { ...appendBlock(project, block), editingBlockId: null }
+      const blocks = project.blocks.map(item => item.id === block.id ? block : item)
       return {
         blocks,
         editingBlockId: null,
         edges: project.edges.filter(wire => compatible({ variables: project.variables, blocks }, wire)),
-        positions: previous ? project.positions : { ...project.positions, [block.id]: { x: 282, y: 150 + 250 * project.blocks.length } },
-        layout: previous ? project.layout : { ...project.layout, content: [...project.layout.content, { type: block.id, props }] },
       }
     })
+    return block
+  },
+  addLibraryBlock: component => {
+    const usedNames = new Set(get().blocks.map(block => block.name))
+    let name: string = component
+    for (let suffix = 2; usedNames.has(name); suffix++) name = `${component}${suffix}`
+    const source = componentLibrary[component].source.replace(`function ${component}(`, `function ${name}(`)
+    const block = compile(source, `block-${crypto.randomUUID()}`)
+    set(project => appendBlock(project, block))
     return block
   },
   addVariable: (name, kind) => {

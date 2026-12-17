@@ -5,9 +5,12 @@ const root = createRoot(document.getElementById('root')!)
 let currentCode: string | undefined
 let View: React.ComponentType<Record<string, unknown>>
 const send = (message: object) => parent.postMessage(message, '*')
+const reportHeight = () => send({ kind: 'height', height: document.body.offsetHeight })
+let mounted = false
 
 class Boundary extends Component<{ children: ReactNode }, { error: string }> {
   state = { error: '' }
+  componentDidMount() { mounted = true; reportHeight() }
   static getDerivedStateFromError(error: Error) { return { error: error.message } }
   componentDidCatch(error: Error, _info: ErrorInfo) { send({ kind: 'error', message: error.message }) }
   render() { return this.state.error ? <p className="runner-error">{this.state.error}</p> : this.props.children }
@@ -38,4 +41,4 @@ window.addEventListener('message', event => {
   }
 })
 window.addEventListener('error', event => send({ kind: 'error', message: event.message }))
-new ResizeObserver(() => send({ kind: 'height', height: document.body.offsetHeight })).observe(document.body)
+new ResizeObserver(() => { if (mounted) reportHeight() }).observe(document.body)

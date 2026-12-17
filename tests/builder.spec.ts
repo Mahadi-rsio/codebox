@@ -1,4 +1,13 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+
+async function connectPins(page: Page, source: Locator, target: Locator) {
+  const from = (await source.boundingBox())!
+  const to = (await target.boundingBox())!
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
+  await page.mouse.down()
+  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 15 })
+  await page.mouse.up()
+}
 
 test('shares state in both directions and restores the project', async ({ page }) => {
   await page.goto('/')
@@ -45,12 +54,7 @@ test('connects matching pins by dragging', async ({ page }) => {
   await page.getByRole('textbox', { name: 'caption' }).fill('Connected title')
   const source = page.locator('.state-node .variable').filter({ hasText: 'caption' }).locator('.react-flow__handle.source')
   const target = page.locator('.component-node .port').filter({ hasText: 'title' }).locator('.react-flow__handle.target')
-  const from = (await source.boundingBox())!
-  const to = (await target.boundingBox())!
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2)
-  await page.mouse.down()
-  await page.mouse.move(to.x + to.width / 2, to.y + to.height / 2, { steps: 15 })
-  await page.mouse.up()
+  await connectPins(page, source, target)
   await expect(page.frameLocator('iframe[title="CounterCard"]').getByText('Connected title')).toBeVisible()
   await expect(page.getByText('3 wires')).toBeVisible()
 })
@@ -68,4 +72,42 @@ test('rebuilds an edited node and keeps compatible wires when it is renamed', as
   await expect(graph.locator('.port-in')).toHaveText(['countnumber', 'activeboolean'])
   await expect(graph.locator('.react-flow__edge')).toHaveCount(1)
   await expect(page.frameLocator('iframe[title="Activity"]').getByText('24 activities')).toBeVisible()
+})
+
+test('adds library blocks and wires the text field and button to shared state', async ({ page }) => {
+  await page.goto('/')
+  const blueprint = page.getByRole('region', { name: 'Blueprint' })
+  for (const [label, name] of [['Text field', 'TextField'], ['Toast', 'Toast'], ['Button', 'Button']]) {
+    await blueprint.getByRole('button', { name: 'Component', exact: true }).click()
+    await blueprint.getByRole('group', { name: 'Component library' }).getByRole('button', { name: new RegExp('^' + label) }).click()
+    await expect(blueprint.locator('.component-node').getByText(name, { exact: true })).toBeInViewport()
+  }
+
+  await blueprint.getByRole('button', { name: 'State' }).click()
+  await blueprint.getByLabel('Name', { exact: true }).fill('showToast')
+  await blueprint.getByLabel('Type', { exact: true }).selectOption('boolean')
+  await blueprint.getByRole('button', { name: 'Add variable' }).click()
+  await blueprint.getByRole('button', { name: 'Fit View' }).click()
+
+  const pin = (node: string, handle: string) =>
+    blueprint.locator('.component-node').filter({ has: page.getByText(node, { exact: true }) }).locator(`[data-handleid="${handle}"]`)
+  const statePin = (name: string, direction: 'source' | 'target') =>
+    blueprint.locator('.state-node .variable').filter({ hasText: name }).locator(`.react-flow__handle.${direction}`)
+  await connectPins(page, pin('TextField', 'out:onValueChange'), statePin('title', 'target'))
+  await page.frameLocator('iframe[title="TextField"]').getByRole('textbox', { name: 'Name' }).fill('Library demo')
+  await expect(blueprint.getByRole('textbox', { name: 'title', exact: true })).toHaveValue('Library demo')
+
+  const toast = page.frameLocator('iframe[title="Toast"]')
+  await expect(toast.getByRole('status')).toHaveText('Changes savedYour updates are ready.')
+  await connectPins(page, statePin('showToast', 'source'), pin('Toast', 'in:open'))
+  await expect(toast.getByRole('status')).toBeHidden()
+  await connectPins(page, pin('Button', 'out:onPress'), statePin('showToast', 'target'))
+  await connectPins(page, pin('Toast', 'out:onOpenChange'), statePin('showToast', 'target'))
+  const button = page.frameLocator('iframe[title="Button"]').getByRole('button', { name: 'Continue' })
+  await button.click()
+  await expect(toast.getByRole('status')).toBeVisible()
+  await toast.getByRole('button', { name: 'Dismiss toast' }).click()
+  await expect(blueprint.getByRole('combobox', { name: 'showToast' })).toHaveValue('false')
+  await button.click()
+  await expect(toast.getByRole('status')).toBeVisible()
 })

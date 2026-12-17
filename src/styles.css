@@ -132,3 +132,12 @@ button:focus-visible, input:focus-visible, select:focus-visible { outline: 2px s
 .node-actions button { padding: 3px; border-radius: 3px; }
 .node-actions button:hover { background: #453561; color: #eee4ff; }
 .build-error { flex: none; margin: 0; padding: 8px 12px; color: #ffa4a4; background: #2c1d27; font-size: 12px; white-space: pre-wrap; }
+.blueprint-actions { position: relative; display: flex; align-items: center; gap: 7px; margin-left: auto; }
+.library-popover { position: absolute; z-index: 15; right: 0; top: calc(100% + 6px); width: 230px; padding: 5px; border-radius: 8px; border: 1px solid #493d5d; background: #25212e; box-shadow: 0 8px 24px #0007; }
+.library-option { width: 100%; display: flex; align-items: center; gap: 10px; padding: 8px; border-radius: 5px; text-align: left; color: var(--accent); }
+.library-option:hover, .library-option:focus-visible { background: #362c46; }
+.library-option svg { flex: none; }
+.library-option strong, .library-option small { display: block; }
+.library-option strong { font-size: 12px; color: #eee8f9; }
+.library-option small { font-size: 10px; margin-top: 2px; color: var(--muted); }
+.preview-content .block-frame-empty { margin-bottom: 0; }

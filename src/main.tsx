@@ -6,6 +6,8 @@ import {
 import '@puckeditor/core/puck.css'
 import '@xyflow/react/dist/style.css'
 import './styles.css'
+import { LibraryPicker } from './components/library-picker'
+import type { LibraryComponent } from './component-library'
 import { Button } from './components/ui/button'
 import { AddState, Blueprint } from './blueprint'
 import { LayoutEditor, LivePreview } from './preview'
@@ -33,6 +35,12 @@ function App() {
     }
   }
 
+  function addComponent(component: LibraryComponent) {
+    const block = useProject.getState().addLibraryBlock(component)
+    setBuiltBlock(block)
+    setStatus({ text: `${block.name} added · ${block.ports.length} pins`, error: false })
+  }
+
   return <div className="app">
     <header className="topbar">
       <div className="brand"><span className="brand-icon"><Box size={20} strokeWidth={2.4} /></span>Code Builder</div>
@@ -57,7 +65,7 @@ function App() {
           <div className="panel-footer"><span>TypeScript React</span><span>UTF-8</span></div>
         </section>
         <section className="panel graph-panel" aria-label="Blueprint">
-          <div className="panel-heading"><GitBranch size={17} /><h2>Blueprint</h2><AddState /></div>
+          <div className="panel-heading"><GitBranch size={17} /><h2>Blueprint</h2><div className="blueprint-actions"><LibraryPicker onAdd={addComponent} /><AddState /></div></div>
           <div className="graph-area"><Blueprint builtBlock={builtBlock} /></div>
           <div className="panel-footer"><span>{blocks.length + 1} nodes <span className="middot">·</span> {wireCount} wires</span><span>Drag between pins</span></div>
         </section>
